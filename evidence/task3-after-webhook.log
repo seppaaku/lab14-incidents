@@ -1,0 +1,2 @@
+2026-11-26T23:06:11.722356542Z /everyone [RESOLVED] CheckoutErrorBudgetSlowBurn {'service': 'shop', 'severity': 'ticket', 'slo': 'checkout-availability'} :: Checkout burns the 30-day error budget 11.1x too fast (6h & 30m > 6x): 5 % of the budget per 6h
+2026-11-26T23:14:26.822883866Z /everyone [FIRING] HighErrorRatio {'job': 'payments', 'severity': 'page'} :: payments: 10.09% of requests fail with 5xx (threshold 5 %, 5m)
