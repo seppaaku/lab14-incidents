@@ -1,0 +1,12 @@
+route:
+  receiver: everyone
+  group_by: [alertname, job]   # one notification per problem and service, not per label combination
+  group_wait: 30s              # collect alerts that start together into one message
+  group_interval: 5m           # new alerts for an existing group: at most every 5 minutes
+  repeat_interval: 4h          # still firing? remind every 4 hours, not every minute
+
+receivers:
+  - name: everyone
+    webhook_configs:
+      - url: http://webhook:8080/everyone
+        send_resolved: true
