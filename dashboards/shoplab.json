@@ -1,0 +1,97 @@
+{
+  "uid": "shoplab-red",
+  "title": "ShopLab — RED",
+  "tags": ["lab14", "shoplab"],
+  "timezone": "utc",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "type": "row", "title": "Service health (RED) — for the on-call engineer", "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "id": 100, "panels": []
+    },
+    {
+      "id": 1, "type": "timeseries", "title": "Rate by service / route",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 1 },
+      "targets": [ { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "expr": "sum by (job, route) (rate(http_requests_total[1m]))",
+        "legendFormat": "{{job}} {{route}}" } ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0, "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "5xx ratio by service",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 1 },
+      "targets": [ { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "expr": "sum by (job) (rate(http_requests_total{status=~\"5..\"}[5m])) / sum by (job) (rate(http_requests_total[5m]))",
+        "legendFormat": "{{job}}" } ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "decimals": 1, "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "p95 latency by route",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 1 },
+      "targets": [ { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "expr": "histogram_quantile(0.95, sum by (job, route, le) (rate(http_request_duration_seconds_bucket[5m])))",
+        "legendFormat": "{{job}} {{route}}" } ],
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0, "custom": { "fillOpacity": 0 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "type": "row", "title": "SLO and evidence — for the incident lead / product owner", "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 9 }, "id": 101, "panels": []
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Checkout error budget: burn rate (SLO 99.5 %, 30d)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 10 },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "shop:checkout_error_ratio:rate5m / 0.005", "legendFormat": "burn 5m" },
+        { "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "shop:checkout_error_ratio:rate30m / 0.005", "legendFormat": "burn 30m" },
+        { "refId": "C", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "shop:checkout_error_ratio:rate1h / 0.005", "legendFormat": "burn 1h" },
+        { "refId": "D", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "shop:checkout_error_ratio:rate6h / 0.005", "legendFormat": "burn 6h" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none", "min": 0, "decimals": 1,
+          "custom": { "fillOpacity": 0, "thresholdsStyle": { "mode": "line+area" } },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "transparent", "value": null },
+            { "color": "orange", "value": 6 },
+            { "color": "red", "value": 14.4 } ] }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 5, "type": "logs", "title": "Errors in logs (Loki) — shop + payments",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 10 },
+      "targets": [ { "refId": "A", "datasource": { "type": "loki", "uid": "loki" },
+        "expr": "{service=~\"shop|payments\"} | json | level=\"ERROR\"" } ],
+      "options": { "showTime": true, "wrapLogMessage": true, "prettifyLogMessage": false, "dedupStrategy": "none", "sortOrder": "Descending", "enableLogDetails": true }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Search latency: average vs p50 vs p95",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 19 },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_request_duration_seconds_sum{job=\"shop\",route=\"/api/search\"}[5m])) / sum(rate(http_request_duration_seconds_count{job=\"shop\",route=\"/api/search\"}[5m]))", "legendFormat": "average" },
+        { "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"shop\",route=\"/api/search\"}[5m])))", "legendFormat": "p50" },
+        { "refId": "C", "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"shop\",route=\"/api/search\"}[5m])))", "legendFormat": "p95" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0, "custom": { "fillOpacity": 0 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    }
+  ]
+}
