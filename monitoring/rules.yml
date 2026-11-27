@@ -1,0 +1,71 @@
+groups:
+  - name: availability
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 30s
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.job }} is down (Prometheus cannot scrape {{ $labels.instance }})"
+          runbook_url: "https://github.com/seppaaku/lab14-incidents/blob/main/runbooks/target-down.md"
+
+      # Replaces ErrorsDetected (rate(5xx) > 0 per series, no for:, fired on every single 500).
+      # A ratio per service, only when there is real traffic, sustained for 5 minutes.
+      - alert: HighErrorRatio
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{status=~"5.."}[5m]))
+              / sum by (job) (rate(http_requests_total[5m]))
+          ) > 0.05
+          and
+          sum by (job) (rate(http_requests_total[5m])) > 0.1
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.job }}: {{ $value | humanizePercentage }} of requests fail with 5xx (threshold 5 %, 5m)"
+          runbook_url: "https://github.com/seppaaku/lab14-incidents/blob/main/runbooks/high-error-ratio.md"
+
+  # ---------- Task 2: checkout SLO = 99.5 % successful over 30 days ----------
+  - name: checkout-slo-recording
+    # "or vector(0)": with no 5xx at all the numerator has no series; without it the ratio is "no data", not 0
+    rules:
+      - record: shop:checkout_error_ratio:rate5m
+        expr: |
+          (sum(rate(http_requests_total{job="shop",route="/api/checkout",status=~"5.."}[5m])) or vector(0))
+            / sum(rate(http_requests_total{job="shop",route="/api/checkout"}[5m]))
+      - record: shop:checkout_error_ratio:rate30m
+        expr: |
+          (sum(rate(http_requests_total{job="shop",route="/api/checkout",status=~"5.."}[30m])) or vector(0))
+            / sum(rate(http_requests_total{job="shop",route="/api/checkout"}[30m]))
+      - record: shop:checkout_error_ratio:rate1h
+        expr: |
+          (sum(rate(http_requests_total{job="shop",route="/api/checkout",status=~"5.."}[1h])) or vector(0))
+            / sum(rate(http_requests_total{job="shop",route="/api/checkout"}[1h]))
+      - record: shop:checkout_error_ratio:rate6h
+        expr: |
+          (sum(rate(http_requests_total{job="shop",route="/api/checkout",status=~"5.."}[6h])) or vector(0))
+            / sum(rate(http_requests_total{job="shop",route="/api/checkout"}[6h]))
+
+  - name: checkout-slo-alerts
+    rules:
+      # burn rate = error ratio / error budget (0.005). The value of the alert is the 1h / 6h burn rate.
+      - alert: CheckoutErrorBudgetFastBurn
+        expr: |
+          (shop:checkout_error_ratio:rate1h / 0.005 > 14.4)
+          and
+          (shop:checkout_error_ratio:rate5m / 0.005 > 14.4)
+        for: 2m
+        labels: { severity: page, service: shop, slo: checkout-availability }
+        annotations:
+          summary: "Checkout burns the 30-day error budget {{ $value | printf \"%.1f\" }}x too fast (1h & 5m > 14.4x): 2 % of the budget per hour"
+          runbook_url: "https://github.com/seppaaku/lab14-incidents/blob/main/runbooks/checkout-slo.md"
+      - alert: CheckoutErrorBudgetSlowBurn
+        expr: |
+          (shop:checkout_error_ratio:rate6h / 0.005 > 6)
+          and
+          (shop:checkout_error_ratio:rate30m / 0.005 > 6)
+        for: 5m
+        labels: { severity: ticket, service: shop, slo: checkout-availability }
+        annotations:
+          summary: "Checkout burns the 30-day error budget {{ $value | printf \"%.1f\" }}x too fast (6h & 30m > 6x): 5 % of the budget per 6h"
+          runbook_url: "https://github.com/seppaaku/lab14-incidents/blob/main/runbooks/checkout-slo.md"
