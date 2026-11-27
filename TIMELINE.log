@@ -1,0 +1,18 @@
+2026-11-26T21:35:10Z rollback payments -> 1.0.0 (stack was on 1.1.0 at start); prometheus recreated (fresh TSDB)
+2026-11-26T21:36:16Z prometheus recreated WITH volume removed (true fresh TSDB); Task3-before window starts here
+2026-11-26T21:37:09Z Task2 rules loaded (recording + burn alerts)
+2026-11-26T21:40:00Z Task3 'before' window really starts (leftover alerts from old run resolved at 21:39:28); payments 1.0.0, starter alertmanager
+2026-11-26T21:55:10Z payments 1.1.0 :: deploy (Task3-before part 2, Task2 SLO)
+2026-11-26T22:10:27Z Task3 'before' window ended 22:10:10; switched to new rules.yml (HighErrorRatio) + new alertmanager.yml; payments still 1.1.0 (Task2 continues)
+2026-11-26T22:39:56Z payments 1.0.0 :: rollback after Task2 (fast burn fired, notified 22:38:56)
+2026-11-26T22:50:00Z Task3 'after' window starts (new config, payments 1.0.0)
+2026-11-26T23:05:10Z payments 1.1.0 :: deploy (Task3-after part 2)
+2026-11-26T23:20:21Z payments 1.0.0 :: rollback, end of Task3-after window
+2026-11-26T23:35:11Z payments 1.1.0 :: FINAL CHALLENGE: deploy 1.1.0
+2026-11-26T23:50:11Z payments stop :: FINAL CHALLENGE: docker compose stop payments (outage)
+2026-11-26T23:52:01Z payments start :: FINAL CHALLENGE: docker compose start payments (still 1.1.0)
+2026-11-26T23:57:11Z payments 1.0.0 :: FINAL CHALLENGE: rollback to 1.0.0
+2026-11-27T00:25:10Z evidence collected; next: Task5 docker compose down && up -d test
+2026-11-27T00:25:29Z Task5: docker compose down && docker compose up -d
+2026-11-27T00:29:02Z recording rules: added 'or vector(0)'; prometheus restarted
+2026-11-27T00:30:33Z stack stopped: docker compose down -v; docker image rm shoplab-app:1
